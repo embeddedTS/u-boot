@@ -8,16 +8,14 @@
 
 #include <asm/types.h>
 
-enum ram_configs {
-	s_1g_800mhz = 0,
-	s_2g_800mhz,
-	s_1g_1000mhz,
-	q_2g_1000mhz,
-	ram_config_cnt,
-};
-
-char ts4900_pcb_rev_char(u8 cpu_strap);
-
-enum ram_configs ts4900_ram_strap_decode(u8 cpu, u8 fpga);
+/* Return a single character that reflects the PCB revision.
+ *
+ * @param cpu_strap A bit field that is the raw value of the IO copper straps
+ *		    with the LSB being the strap matching the lowest value Rev
+ *		    strap, i.e. the Rev B strap. And the MSB being the higest
+ *                  value Rev strap.
+ * @returns A single character that is the PCB revision, uppercase.
+ */
+char ts7970_pcb_rev_char(u8 cpu_strap);
 
 #endif // STRAP_DECODE_H
