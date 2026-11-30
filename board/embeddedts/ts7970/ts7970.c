@@ -51,6 +51,8 @@ int dram_init(void)
 /* We need to control some of the MII pins as GPIO prior to PHY unreset in
  * order to configure copper straps.
  */
+/* XXX: May still be needed for A B rev */
+#if 0
 static const iomux_v3_cfg_t enet_pads[] = {
 	/* pin 35 - 1 (PHY_AD2) on reset */
 	IOMUX_PADS(PAD_RGMII_RXC__GPIO6_IO30            | MUX_PAD_CTRL(NO_PAD_CTRL)),
@@ -68,6 +70,7 @@ static const iomux_v3_cfg_t enet_pads[] = {
 	// PHY RESET
 	IOMUX_PADS(PAD_DI0_PIN4__GPIO4_IO20             | MUX_PAD_CTRL(NO_PAD_CTRL)),
 };
+#endif
 
 /* Option strap handling */
 static const char * const strap_pins[] = {
@@ -85,10 +88,12 @@ static void setup_usb(void)
 	imx_iomux_set_gpr_register(1, 13, 1, 0);
 }
 
+#if 0
 int board_phy_config(struct phy_device *phydev)
 {
 	int ret;
 
+#if 0
 	/* Set up GMII Clock Pad Skew */
 	ksz9031_phy_extended_write(phydev, 0x2, 0x8, 0x4000, 0x3EF);
 	/* Set AN FLP Burst Transmit LO -- 16 ms */
@@ -106,10 +111,17 @@ int board_phy_config(struct phy_device *phydev)
 		if (ret)
 			return ret;
 	}
+#endif
 
 	return 0;
 }
+#endif
 
+/* XXX: This may still be needed for rev A and B boards? May be worth circling
+ * back to 4900 and seeing if its possible to have the driver handle the strapping
+ * properly?
+ */
+#if 0
 static const char * const names[] = {
 	/* We do lump reset in here, for ease of iteration, but its
 	 * starting value of 1 matches the value we want to set everything
@@ -170,53 +182,70 @@ static int early_phy_strap_reset(void)
 
 	return 0;
 }
+#endif
 
-/* Issues the offboard reset for 1 ms
- * If running in the "legacy" boot mode, read the sdboot jumper and export
- * that to the environment.
- */
-static int offbd_reset(void)
+static int peripheral_init(void)
 {
-	struct gpio_desc offbdrst, vusb;
+	struct gpio_desc vusb, hub_rst, usb_sel, fpga_rst;
 
-	if (gpio_request_by_line_name(NULL, "OFF_BD_RESET#", &offbdrst,
-				      (GPIOD_IS_OUT | GPIOD_ACTIVE_LOW |
-				      GPIOD_IS_OUT_ACTIVE)) < 0)
+	/* This follows the same pattern as the stock U-Boot init */
+
+	/* Start resetting FPGA */
+	if (gpio_request_by_line_name(NULL, "FPGA_RESET", &fpga_rst,
+				      (GPIOD_IS_OUT | GPIOD_IS_OUT_ACTIVE)) < 0)
 		return -1;
 
-	if (gpio_request_by_line_name(NULL, "EN_USB_5V#", &vusb,
-				      (GPIOD_IS_OUT)) < 0)
+	/* Disable USB 5 V downstream power */
+	if (gpio_request_by_line_name(NULL, "EN_USB_5V", &vusb, GPIOD_IS_OUT) < 0)
 		return -1;
 
-	mdelay(1);
-
-	/* Deassert reset */
-	if (dm_gpio_set_value(&offbdrst, 0) < 0)
+	/* Default the USB to USB A port */
+	if (gpio_request_by_line_name(NULL, "SEL_DC_USB#", &usb_sel,
+				      GPIOD_IS_OUT) < 0)
 		return -1;
 
-	/* NOTE!
-	 * Legacy TS-4900 code waited 100 ms after unreset to turn on USB 5 V.
-	 * Based on the datasheets of the parts used in our baseboards, this
-	 * is an overly conservative timeout. Most hubs are ready to start
-	 * attaching devices within 10 us of reset being released. Our LTS
-	 * platform code follows this 10 us. If there are any issues with USB
-	 * on baseboards with hubs, this is the place to start.
+	/* USB HUB reset needs 1 us assert, 500 us deassert*/
+	if (gpio_request_by_line_name(NULL, "USB_HUB_RESET#", &hub_rst,
+				      GPIOD_IS_OUT) < 0)
+		return -1;
+	udelay(1);
+	if (dm_gpio_set_value(&hub_rst, 1) < 0)
+		return -1;
+	udelay(500);
+
+	/* Re-enable USB 5 V, hub should be ready to accept upstream negotiation
+	 * and connect to downstream ports.
 	 */
-	udelay(10);
-
 	if (dm_gpio_set_value(&vusb, 1) < 0)
 		return -1;
 
-	/* We intentionally don't free OFFBD_RST and EN_5V since we want these
-	 * states to be retained through the rest of U-Boot.
+	/* Un-reset FPGA */
+	if (dm_gpio_set_value(&fpga_rst, 0) < 0)
+		return -1;
+	
+	/* We intentionally don't free the GPIO since we want these states to
+	 * be retained through the rest of U-Boot.
 	 */
 	return 0;
 };
 
 int board_init(void)
 {
+
+	if (peripheral_init() < 0)
+		printf("\nERROR RESETTING FPGA AND USB PERIPHERALS!\n");
+
+
 	if (IS_ENABLED(CONFIG_USB_ECHI_MX6))
 		setup_usb();
+
+	return 0;
+}
+
+int checkboard(void)
+{
+	printf("FPGA:  XXX\n");
+	printf("Wiz:   XXX\n");
 
 	return 0;
 }
@@ -239,28 +268,19 @@ int board_late_init(void)
 	if (IS_ENABLED(CONFIG_CMD_BMODE))
 		add_board_boot_modes(NULL);
 
+#if 0
+	if (early_phy_strap_reset() < 0)
+		printf("\nERROR STRAPPING ENET PHY!\n");
+#endif
+
+	env_set("board_name", "TS-7970");
+#if 0
 	/* Issue off board reset, optionally read sdboot jumper, and enable
 	 * USB 5 V rail.
 	 */
-	if (offbd_reset() < 0)
-		printf("\nERROR RESETTING OFF BOARD PERIPHERALS!\n");
 
-	if (early_phy_strap_reset() < 0)
-		printf("\nERROR STRAPPING ENET PHY!\n");
-
-	/* Export build options, CPU info, etc., to environment.
-	 * Note that these values are NOT normalized like the need to be for
-	 * DRAM configuration in SPL. This specifically is for backwards
-	 * compatibility with existing tshwctl paradigms.
-	 */
-	env_set("board_name", "TS-7970");
-	if (is_mx6dq())
-		env_set("cpu", "q");
-	if (is_mx6sdl())
-		env_set("cpu", "dl");
 
 	/* TODO: */
-#if 0
 	straps = parse_gpio_straps(strap_pins, ARRAY_SIZE(strap_pins));
 	if (straps < 0)
 		printf("\nERROR READING CPU STRAP IO\n");
@@ -284,6 +304,8 @@ int board_late_init(void)
 int ft_board_setup(void *blob, struct bd_info *bd)
 {
 	const char *env_conf = "ts7970-v1";
+
+	return -1;
 
 	if (ets_fdt_set_bom_options(blob, (u32)env_get_hex("bom_options", -1)) < 0)
 		goto ft_out;
