@@ -62,9 +62,9 @@
 	PAD_CTL_HYS | PAD_CTL_ODE | PAD_CTL_SRE_FAST)
 
 #define TS4900_SPI_CS		IMX_GPIO_NR(3, 19)
-#define TS4900_ENRTC		IMX_GPIO_NR(3, 23)
-#define TS4900_SCL		IMX_GPIO_NR(3, 21)
-#define TS4900_SDA		IMX_GPIO_NR(3, 28)
+#define TS7970_ENRTC		IMX_GPIO_NR(3, 23)
+#define TS7970_SCL		IMX_GPIO_NR(3, 21)
+#define TS7970_SDA		IMX_GPIO_NR(3, 28)
 #define TS4900_REVSTRAP		IMX_GPIO_NR(2, 11)
 #define TS4900_REVSTRAPD	IMX_GPIO_NR(6, 5)
 #define TS4900_REVSTRAPE	IMX_GPIO_NR(1, 29)
@@ -74,6 +74,11 @@ static const iomux_v3_cfg_t uart1_pads[] = {
 	IOMUX_PADS(PAD_SD3_DAT6__UART1_RX_DATA | MUX_PAD_CTRL(UART_PAD_CTRL)),
 };
 
+static const iomux_v3_cfg_t uart3_pads[] = {
+	IOMUX_PADS(PAD_EIM_D24__UART3_TX_DATA | MUX_PAD_CTRL(UART_PAD_CTRL)),
+	IOMUX_PADS(PAD_EIM_D25__UART3_RX_DATA | MUX_PAD_CTRL(UART_PAD_CTRL)),
+};
+
 static const iomux_v3_cfg_t i2c1_pads_gpio[] = {
 	IOMUX_PADS(PAD_EIM_D23__GPIO3_IO23 | MUX_PAD_CTRL(NO_PAD_CTRL)), // EN_RTC
 	IOMUX_PADS(PAD_EIM_D21__GPIO3_IO21 | MUX_PAD_CTRL(I2C_PAD_CTRL)), // SCL
@@ -81,9 +86,9 @@ static const iomux_v3_cfg_t i2c1_pads_gpio[] = {
 };
 
 static struct rtc_gpio rtc_gpio[] = {
-	{ TS4900_ENRTC,	1 },
-	{ TS4900_SDA,	0 },
-	{ TS4900_SCL,	0 },
+	{ TS7970_ENRTC,	1 },
+	{ TS7970_SDA,	0 },
+	{ TS7970_SCL,	0 },
 };
 
 static const iomux_v3_cfg_t i2c1_pads_i2c[] = {
@@ -116,12 +121,12 @@ static struct i2c_pads_info i2c_pad_info0 = {
 	.scl = {
 		.i2c_mode  = MX6Q_PAD_EIM_D21__I2C1_SCL | MUX_PAD_CTRL(I2C_PAD_CTRL),
 		.gpio_mode = MX6Q_PAD_EIM_D21__GPIO3_IO21 | MUX_PAD_CTRL(I2C_PAD_CTRL),
-		.gp = TS4900_SCL
+		.gp = TS7970_SCL
 	},
 	.sda = {
 		.i2c_mode = MX6Q_PAD_EIM_D28__I2C1_SDA | MUX_PAD_CTRL(I2C_PAD_CTRL),
 		.gpio_mode = MX6Q_PAD_EIM_D28__GPIO3_IO28 | MUX_PAD_CTRL(I2C_PAD_CTRL),
-		.gp = TS4900_SDA
+		.gp = TS7970_SDA
 	},
 };
 
@@ -154,7 +159,7 @@ static void ccgr_init(void)
 	writel(0x000003FF, &ccm->CCGR6);
 }
 
-static const int ts4900q_1000mhz_4x256mx16_dcd_table[] = {
+static const int ts7970q_1000mhz_4x256mx16_dcd_table[] = {
 	0x020e0798, 0x000C0000,
 	0x020e0758, 0x00000000,
 	0x020e0588, 0x00000030,
@@ -194,18 +199,18 @@ static const int ts4900q_1000mhz_4x256mx16_dcd_table[] = {
 	0x020e05bc, 0x00000030,
 	0x020e05c4, 0x00000030,
 	0x021b0800, 0xa1390003,
-	0x021b080c, 0x001a0018,
-	0x021b0810, 0x0023001d,
-	0x021b480c, 0x00140026,
-	0x021b4810, 0x000e001b,
-	0x021b083c, 0x432b0338,
-	0x021b0840, 0x03210317,
-	0x021b483c, 0x432e033e,
-	0x021b4840, 0x03250264,
-	0x021b0848, 0x40353a3c,
-	0x021b4848, 0x39363242,
-	0x021b0850, 0x3b3b3f3a,
-	0x021b4850, 0x4534463e,
+	0x021b080c, 0x001e001c,
+	0x021b0810, 0x002a0022,
+	0x021b480c, 0x001b0027,
+	0x021b4810, 0x00120025,
+	0x021b083c, 0x43200331,
+	0x021b0840, 0x031f0316,
+	0x021b483c, 0x43240338,
+	0x021b4840, 0x03260330,
+	0x021b0848, 0x4132373a,
+	0x021b4848, 0x3a373243,
+	0x021b0850, 0x36343a36,
+	0x021b4850, 0x4332443a,
 	0x021b081c, 0x33333333,
 	0x021b0820, 0x33333333,
 	0x021b0824, 0x33333333,
@@ -242,7 +247,7 @@ static const int ts4900q_1000mhz_4x256mx16_dcd_table[] = {
 	0x021b001c, 0x00000000,
 };
 
-static const int ts4900s_800mhz_2x512mx16_dcd_table[] = {
+static const int ts7970s_800mhz_2x256mx16_dcd_table[] = {
 	0x020e0774, 0x000C0000,
 	0x020e0754, 0x00000000,
 	0x020e04ac, 0x00000030,
@@ -282,197 +287,17 @@ static const int ts4900s_800mhz_2x512mx16_dcd_table[] = {
 	0x020e0488, 0x00000030,
 	0x020e048c, 0x00000030,
 	0x021b0800, 0xa1390003,
-	0x021b080c, 0x00520054,
-	0x021b0810, 0x0048004d,
+	0x021b080c, 0x004a004c,
+	0x021b0810, 0x00410049,
 	0x021b480c, 0x001F001F,
 	0x021b4810, 0x001F001F,
-	0x021b083c, 0x4250025c,
-	0x021b0840, 0x0240023c,
+	0x021b083c, 0x424c024c,
+	0x021b0840, 0x02370234,
 	0x021b483c, 0x4201020C,
 	0x021b4840, 0x01660172,
-	0x021b0848, 0x464a4a4a,
+	0x021b0848, 0x44474a4a,
 	0x021b4848, 0x4A4F5049,
-	0x021b0850, 0x33332e2f,
-	0x021b4850, 0x3238372B,
-	0x021b081c, 0x33333333,
-	0x021b0820, 0x33333333,
-	0x021b0824, 0x33333333,
-	0x021b0828, 0x33333333,
-	0x021b481c, 0x33333333,
-	0x021b4820, 0x33333333,
-	0x021b4824, 0x33333333,
-	0x021b4828, 0x33333333,
-	0x021b08b8, 0x00000800,
-	0x021b48b8, 0x00000800,
-	0x021b0004, 0x0002002D,
-	0x021b0008, 0x1B333030,
-	0x021b000c, 0x8B8F52F3,
-	0x021b0010, 0xB66D0B63,
-	0x021b0014, 0x01FF00DB,
-	0x021b0018, 0x00011740,
-	0x021b001c, 0x00008000,
-	0x021b002c, 0x000026d2,
-	0x021b0030, 0x008F1023,
-	0x021b0040, 0x00000047,
-	0x021b0000, 0x85190000,
-	0x021b001c, 0x04008032,
-	0x021b001c, 0x00008033,
-	0x021b001c, 0x00048031,
-	0x021b001c, 0x15208030,
-	0x021b001c, 0x04008040,
-	0x021b0020, 0x00007800,
-	0x021b0818, 0x00011117,
-	0x021b4818, 0x00011117,
-	0x021b0004, 0x0002556D,
-	0x021b0404, 0x00011006,
-	0x021b001c, 0x00000000,
-};
-
-/* NOTE:
- * In theory, there should be no difference between the s-1g-800 and s-1g-1000
- * configurations. Both are for the i.MX6S, the same RAM ICs, and both are run
- * at 400 MHz clock. There does end up being some differences between the
- * calibrated offsets for read and write paths, however. This may be significant
- * enough to cause issues if these two CPU variants were using the same RAM
- * configuration tables.
- */
-static const int ts4900s_1000mhz_2x256mx16_dcd_table[] = {
-	0x020e0774, 0x000C0000,
-	0x020e0754, 0x00000000,
-	0x020e04ac, 0x00000030,
-	0x020e04b0, 0x00000030,
-	0x020e0464, 0x00000030,
-	0x020e0490, 0x00000030,
-	0x020e074c, 0x00000030,
-	0x020e0494, 0x00000030,
-	0x020e04a0, 0x00000000,
-	0x020e04b4, 0x00003030,
-	0x020e04b8, 0x00003030,
-	0x020e076c, 0x00000030,
-	0x020e0750, 0x00020000,
-	0x020e04bc, 0x00000030,
-	0x020e04c0, 0x00000030,
-	0x020e04c4, 0x00000030,
-	0x020e04c8, 0x00000030,
-	0x020e04cc, 0x00000030,
-	0x020e04d0, 0x00000030,
-	0x020e04d4, 0x00000030,
-	0x020e04d8, 0x00000030,
-	0x020e0760, 0x00020000,
-	0x020e0764, 0x00000030,
-	0x020e0770, 0x00000030,
-	0x020e0778, 0x00000030,
-	0x020e077c, 0x00000030,
-	0x020e0780, 0x00000030,
-	0x020e0784, 0x00000030,
-	0x020e078c, 0x00000030,
-	0x020e0748, 0x00000030,
-	0x020e0470, 0x00000030,
-	0x020e0474, 0x00000030,
-	0x020e0478, 0x00000030,
-	0x020e047c, 0x00000030,
-	0x020e0480, 0x00000030,
-	0x020e0484, 0x00000030,
-	0x020e0488, 0x00000030,
-	0x020e048c, 0x00000030,
-	0x021b0800, 0xa1390003,
-	0x021b080c, 0x00560056,
-	0x021b0810, 0x004b0056,
-	0x021b480c, 0x001F001F,
-	0x021b4810, 0x001F001F,
-	0x021b083c, 0x4252024f,
-	0x021b0840, 0x023d023c,
-	0x021b483c, 0x4201020C,
-	0x021b4840, 0x01660172,
-	0x021b0848, 0x42444a48,
-	0x021b4848, 0x4A4F5049,
-	0x021b0850, 0x34302a30,
-	0x021b4850, 0x3238372B,
-	0x021b081c, 0x33333333,
-	0x021b0820, 0x33333333,
-	0x021b0824, 0x33333333,
-	0x021b0828, 0x33333333,
-	0x021b481c, 0x33333333,
-	0x021b4820, 0x33333333,
-	0x021b4824, 0x33333333,
-	0x021b4828, 0x33333333,
-	0x021b08b8, 0x00000800,
-	0x021b48b8, 0x00000800,
-	0x021b0004, 0x0002002D,
-	0x021b0008, 0x1B333030,
-	0x021b000c, 0x676B52F3,
-	0x021b0010, 0xB66D0B63,
-	0x021b0014, 0x01FF00DB,
-	0x021b0018, 0x00011740,
-	0x021b001c, 0x00008000,
-	0x021b002c, 0x000026d2,
-	0x021b0030, 0x006B1023,
-	0x021b0040, 0x00000027,
-	0x021b0000, 0x84190000,
-	0x021b001c, 0x04008032,
-	0x021b001c, 0x00008033,
-	0x021b001c, 0x00048031,
-	0x021b001c, 0x15208030,
-	0x021b001c, 0x04008040,
-	0x021b0020, 0x00007800,
-	0x021b0818, 0x00011117,
-	0x021b4818, 0x00011117,
-	0x021b0004, 0x0002556D,
-	0x021b0404, 0x00011006,
-	0x021b001c, 0x00000000,
-};
-
-static const int ts4900s_800mhz_2x256mx16_dcd_table[] = {
-	0x020e0774, 0x000C0000,
-	0x020e0754, 0x00000000,
-	0x020e04ac, 0x00000030,
-	0x020e04b0, 0x00000030,
-	0x020e0464, 0x00000030,
-	0x020e0490, 0x00000030,
-	0x020e074c, 0x00000030,
-	0x020e0494, 0x00000030,
-	0x020e04a0, 0x00000000,
-	0x020e04b4, 0x00003030,
-	0x020e04b8, 0x00003030,
-	0x020e076c, 0x00000030,
-	0x020e0750, 0x00020000,
-	0x020e04bc, 0x00000030,
-	0x020e04c0, 0x00000030,
-	0x020e04c4, 0x00000030,
-	0x020e04c8, 0x00000030,
-	0x020e04cc, 0x00000030,
-	0x020e04d0, 0x00000030,
-	0x020e04d4, 0x00000030,
-	0x020e04d8, 0x00000030,
-	0x020e0760, 0x00020000,
-	0x020e0764, 0x00000030,
-	0x020e0770, 0x00000030,
-	0x020e0778, 0x00000030,
-	0x020e077c, 0x00000030,
-	0x020e0780, 0x00000030,
-	0x020e0784, 0x00000030,
-	0x020e078c, 0x00000030,
-	0x020e0748, 0x00000030,
-	0x020e0470, 0x00000030,
-	0x020e0474, 0x00000030,
-	0x020e0478, 0x00000030,
-	0x020e047c, 0x00000030,
-	0x020e0480, 0x00000030,
-	0x020e0484, 0x00000030,
-	0x020e0488, 0x00000030,
-	0x020e048c, 0x00000030,
-	0x021b0800, 0xa1390003,
-	0x021b080c, 0x004b004d,
-	0x021b0810, 0x0040004b,
-	0x021b480c, 0x001F001F,
-	0x021b4810, 0x001F001F,
-	0x021b083c, 0x424e024f,
-	0x021b0840, 0x02340234,
-	0x021b483c, 0x4201020C,
-	0x021b4840, 0x01660172,
-	0x021b0848, 0x46474a48,
-	0x021b4848, 0x4A4F5049,
-	0x021b0850, 0x36322c33,
+	0x021b0850, 0x38343034,
 	0x021b4850, 0x3238372B,
 	0x021b081c, 0x33333333,
 	0x021b0820, 0x33333333,
@@ -516,30 +341,22 @@ static void ddr_init(const int *table, int size)
 		writel(table[2 * i + 1], table[2 * i]);
 }
 
-static void spl_dram_init(enum ram_configs config)
+static void spl_dram_init(void)
 {
-	switch (config) {
-	case q_2g_1000mhz:
-		ddr_init(ts4900q_1000mhz_4x256mx16_dcd_table,
-			 ARRAY_SIZE(ts4900q_1000mhz_4x256mx16_dcd_table));
-		break;
-	case s_2g_800mhz:
-		ddr_init(ts4900s_800mhz_2x512mx16_dcd_table,
-			 ARRAY_SIZE(ts4900s_800mhz_2x512mx16_dcd_table));
-		break;
-	case s_1g_1000mhz:
-		ddr_init(ts4900s_1000mhz_2x256mx16_dcd_table,
-			 ARRAY_SIZE(ts4900s_1000mhz_2x256mx16_dcd_table));
-		break;
-	case s_1g_800mhz:
-		ddr_init(ts4900s_800mhz_2x256mx16_dcd_table,
-			 ARRAY_SIZE(ts4900s_800mhz_2x256mx16_dcd_table));
-		break;
-	default:
-		printf("UNSUPPORTED MEMORY TYPE!\n");
-		hang();
-		break;
-	}
+	/* At this time, the active production TS-7970 units have simplified
+	 * CPU+RAM combinations, a quad core CPU has 2 G RAM, while a solo only
+	 * ships with 1 G RAM.
+	 *
+	 * For now, the DRAM init simply checks for Q vs S, and sets the config
+	 * based on that. Any customs will need to have strapping and parsing
+	 * added.
+	 */
+	if (is_mx6dq())
+		ddr_init(ts7970q_1000mhz_4x256mx16_dcd_table,
+			 ARRAY_SIZE(ts7970q_1000mhz_4x256mx16_dcd_table));
+	else if (is_mx6sdl())
+		ddr_init(ts7970s_800mhz_2x256mx16_dcd_table,
+			 ARRAY_SIZE(ts7970s_800mhz_2x256mx16_dcd_table));
 }
 
 void board_init_f(ulong dummy)
@@ -558,7 +375,6 @@ void board_init_f(ulong dummy)
 	if (IS_ENABLED(CONFIG_IMX_WATCHDOG))
 		hw_watchdog_init();
 
-	/* TODO: */
 	/* ASAP, disable the RTC power, and drive I2C pins low.
 	 * While the RTC is normally disabled out of reset, ensure its driven
 	 * low, also driving the I2C lines low to help fully bleed off any power.
@@ -567,44 +383,35 @@ void board_init_f(ulong dummy)
 	SETUP_IOMUX_PADS(i2c1_pads_gpio);
 	rtc_drain(rtc_gpio, ARRAY_SIZE(rtc_gpio));
 
-	/* TODO: */
 	/* Initialize SPL */
 	spl_early_init();
 
-	/* TODO: */
 	/* setup AIPS and disable watchdog */
 	arch_cpu_init();
 
-	/* TODO: */
 	ccgr_init();
 	gpr_init();
 
-	/* TODO: */
 	/* Set up UART pads */
+	SETUP_IOMUX_PADS(uart3_pads);
 	SETUP_IOMUX_PADS(uart1_pads);
 
 	/* TODO: */
 	/* Set up CPU strap pads for later */
 	SETUP_IOMUX_PADS(cpu_strap_pads);
 
-	/* TODO: */
 	/* setup GP timer */
 	timer_init();
 
-	/* TODO: */
 	/* UART clocks enabled and gd valid - init serial console */
 	preloader_console_init();
 
 	/* TODO: */
-	/* Since we're not deleting the LEDs, can we let the defaults take over? */
-	/* Turn on LEDs to let user know that U-Boot has begun initialization */
-	//SETUP_IOMUX_PADS(led_pads);
-#if 0
-	gpio_request(TS4900_RED_LEDN, "led");
-	gpio_request(TS4900_GREEN_LEDN, "led");
-	gpio_direction_output(TS4900_RED_LEDN, 0);
-	gpio_direction_output(TS4900_GREEN_LEDN, 0);
-#endif
+	/* As part of the binman/FIT setup, can we pack the FDT blobs next to
+	 * the SPL in flash? Such that we can fully move to DM in SPL for ease
+	 * of configuration? Because we can very quickly configure the RAM, we
+	 * should be able to use DRAM very early on in most cases.
+	 */
 
 	/* TODO: */
 	/* Re-enable RTC power */
@@ -622,11 +429,11 @@ void board_init_f(ulong dummy)
 	 * NOTE! The pad settings disable internal pull, that means these pins
 	 * will slowly rise with RTC VDD which is safe.
 	 */
-	gpio_free(TS4900_SDA);
-	gpio_free(TS4900_SCL);
+	gpio_free(TS7970_SDA);
+	gpio_free(TS7970_SCL);
 	SETUP_IOMUX_PADS(i2c1_pads_i2c);
-	udelay(1);
 
+#if 0
 	/* TODO: */
 	/* Get CPU strapping */
 	straps = parse_gpio_straps(cpu_strap_gpio, ARRAY_SIZE(cpu_strap_gpio));
@@ -638,7 +445,8 @@ void board_init_f(ulong dummy)
 	setup_i2c(0, 100000, 0x28, &i2c_pad_info0);
 	i2c_set_bus_num(0);
 	spl_dram_init(ts4900_ram_strap_decode(straps, i2c_reg_read(0x28, 51)));
-
+#endif
+	spl_dram_init();
 	/* TODO: */
 	/* Clear the BSS. */
 	memset(__bss_start, 0, __bss_end - __bss_start);
