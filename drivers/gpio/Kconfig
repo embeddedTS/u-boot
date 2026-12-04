@@ -456,6 +456,13 @@ config TEGRA186_GPIO
 	  covers both the "main" and "AON" controller instances, even though
 	  they have slightly different register layout.
 
+config TS4900_GPIO
+	bool "embeddedTS I2C FPGA GPIO driver"
+	depends on DM_GPIO
+	help
+	  Support for embeddedTS I2C FPGA GPIO devices on platforms such as
+	  TS-4900, TS-7970, TS-4100, etc.
+
 config TS9370_GPIO
         bool "TS-9370 FPGA GPIO"
         depends on DM_GPIO
