@@ -125,15 +125,18 @@
 
 */
 
-/* Extend our hog group to include more pins that U-Boot may need, but in the
- * Linux devicetree arn't as often used.
- */
-/*
+/* Extend our hog group to enable the FPGA ref clock and reset for U-Boot */
 &iomuxc {
 	pinctrl-names = "default";
-	pinctrl-0 = <&pinctrl_hog &pinctrl_pcie &pinctrl_muxbus_gpio>;
+	pinctrl-0 = <&pinctrl_hog &pinctrl_fpga>;
+
+	pinctrl_fpga: fpgagrp {
+		fsl,pins = <
+			MX6QDL_PAD_GPIO_3__XTALOSC_REF_CLK_24M	0x10    /* FPGA 24MHZ */
+			MX6QDL_PAD_CSI0_DATA_EN__GPIO5_IO20	0x1b088 /* FPGA reset */
+		>;
+	};
 };
-*/
 
 &usdhc1 {
 	status = "disabled";
