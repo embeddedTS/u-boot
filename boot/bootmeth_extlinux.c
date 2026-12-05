@@ -15,11 +15,13 @@
 #include <bootstd.h>
 #include <command.h>
 #include <dm.h>
+#include <env.h>
 #include <extlinux.h>
 #include <fs.h>
 #include <malloc.h>
 #include <mapmem.h>
 #include <mmc.h>
+#include <part.h>
 #include <pxe_utils.h>
 
 struct extlinux_plat {
@@ -179,6 +181,8 @@ static int extlinux_boot(struct udevice *dev, struct bootflow *bflow)
 	struct pxe_context ctx;
 	struct extlinux_info info;
 	struct extlinux_plat *plat;
+	struct disk_partition partition;
+	const char *uuid = NULL;
 	ulong addr;
 	int ret;
 
@@ -193,7 +197,18 @@ static int extlinux_boot(struct udevice *dev, struct bootflow *bflow)
 	if (ret)
 		return log_msg_ret("ctx", -EINVAL);
 
+	if (CONFIG_IS_ENABLED(PARTITION_UUIDS) && bflow->blk && bflow->part &&
+	    !part_get_info(dev_get_uclass_plat(bflow->blk), bflow->part,
+			   &partition)) {
+		uuid = disk_partition_uuid(&partition);
+		if (uuid && !*uuid)
+			uuid = NULL;
+	}
+
+	/* Let APPEND refer to the partition containing this menu. */
+	env_set("bootpartuuid", uuid);
 	ret = pxe_process(&ctx, addr, false);
+	env_set("bootpartuuid", NULL);
 	if (ret)
 		return log_msg_ret("bread", -EINVAL);
 
