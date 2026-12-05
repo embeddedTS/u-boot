@@ -520,6 +520,36 @@ cleanup:
 #endif
 }
 
+static bool fit_config_for_fdtfile(ulong addr, char *config, size_t size)
+{
+	const char *fdtfile = env_get("fdtfile");
+	const char *basename;
+	void *fit;
+	size_t len;
+	int written;
+	bool found;
+
+	if (!IS_ENABLED(CONFIG_FIT) || !fdtfile)
+		return false;
+
+	basename = strrchr(fdtfile, '/');
+	basename = basename ? basename + 1 : fdtfile;
+	len = strlen(basename);
+	if (len <= 4 || strcmp(basename + len - 4, ".dtb"))
+		return false;
+
+	written = snprintf(config, size, "#conf-%.*s", (int)len - 4, basename);
+	if (written < 0 || (size_t)written >= size)
+		return false;
+
+	fit = map_sysmem(addr, 0);
+	found = genimg_get_format(fit) == IMAGE_FORMAT_FIT &&
+		fit_conf_get_node(fit, config + 1) >= 0;
+	unmap_sysmem(fit);
+
+	return found;
+}
+
 /**
  * label_boot() - Boot according to the contents of a pxe_label
  *
@@ -545,6 +575,8 @@ static int label_boot(struct pxe_context *ctx, struct pxe_label *label)
 	char *bootm_argv[] = { "bootm", NULL, NULL, NULL, NULL };
 	char *zboot_argv[] = { "zboot", NULL, "0", NULL, NULL };
 	char *kernel_addr = NULL;
+	const char *fit_config = label->config;
+	char board_config[128];
 	char *initrd_addr_str = NULL;
 	char initrd_filesize[10];
 	char initrd_str[28];
@@ -582,16 +614,22 @@ static int label_boot(struct pxe_context *ctx, struct pxe_label *label)
 	}
 
 	kernel_addr = env_get("kernel_addr_r");
+	/* Honor the board-selected DTB for FITs with filename-based configs. */
+	if (!fit_config && !label->fdt && !label->fdtdir &&
+	    fit_config_for_fdtfile(genimg_get_kernel_addr(kernel_addr),
+				   board_config, sizeof(board_config)))
+		fit_config = board_config;
+
 	/* for FIT, append the configuration identifier */
-	if (label->config) {
-		int len = strlen(kernel_addr) + strlen(label->config) + 1;
+	if (fit_config) {
+		int len = strlen(kernel_addr) + strlen(fit_config) + 1;
 
 		fit_addr = malloc(len);
 		if (!fit_addr) {
 			printf("malloc fail (FIT address)\n");
 			return 1;
 		}
-		snprintf(fit_addr, len, "%s%s", kernel_addr, label->config);
+		snprintf(fit_addr, len, "%s%s", kernel_addr, fit_config);
 		kernel_addr = fit_addr;
 	}
 
