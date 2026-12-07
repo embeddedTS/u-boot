@@ -34,6 +34,7 @@ CONFIG_ENV_MMC_DEVICE_INDEX=1
 CONFIG_ENV_MMC_EMMC_HW_PARTITION=1
 CONFIG_BOOTSTD_FULL=y
 CONFIG_EFI_LOADER=y
+# CONFIG_EFI_GRUB_ARM32_WORKAROUND is not set
 CONFIG_EFI_PARTITION=y
 # Capsule creation is a host-side packaging tool and needs GnuTLS headers.
 # EFI boot and signed FIT support do not depend on capsule updates.
