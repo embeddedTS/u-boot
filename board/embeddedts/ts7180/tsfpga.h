@@ -8,6 +8,7 @@
 #define __TSFPGA_H__
 
 int fpga_get_rev(void);
+char fpga_get_pcb_rev(void);
 void fpga_reset(void);
 
 #endif // __TSFPGA_H__

@@ -301,6 +301,30 @@ int board_init(void)
 }
 
 #ifndef CONFIG_XPL_BUILD
+static char pcb_revision[] = "0";
+
+static char detect_pcb_revision(void)
+{
+	const unsigned int d13 = IMX_GPIO_NR(3, 20);
+	int value, ret;
+
+	ret = gpio_request(d13, "pcb-revision");
+	if (ret)
+		return '0';
+	ret = gpio_direction_input(d13);
+	if (!ret) {
+		imx_iomux_v3_setup_pad(MX6_PAD_LCD_DATA15__GPIO3_IO20 |
+			MUX_PAD_CTRL(PAD_CTL_PKE | PAD_CTL_PUE | PAD_CTL_PUS_100K_UP));
+		udelay(100);
+	}
+	value = ret ? ret : gpio_get_value(d13);
+	gpio_free(d13);
+	if (value < 0)
+		return '0';
+	/* Revisions D and E cannot be distinguished from C. */
+	return value ? fpga_get_pcb_rev() : 'C';
+}
+
 static int board_read_straps(void)
 {
 	static const char * const pins[] = { "ID1", "ID2", "ID3", "ID4", "ID5" };
@@ -394,7 +418,8 @@ int board_late_init(void)
 
 	env_set("board_name", "TS-7180");
 	env_set("board", "ts7180");
-	env_set("board_rev", "D");
+	pcb_revision[0] = detect_pcb_revision();
+	env_set("board_rev", pcb_revision);
 
 	return 0;
 }
@@ -411,7 +436,7 @@ int ft_board_setup(void *blob, struct bd_info *bd)
 	ret = ets_fdt_set_bom_options(blob, opts);
 	if (ret)
 		return ret;
-	ret = ets_fdt_set_pcb_revision(blob, "D");
+	ret = ets_fdt_set_pcb_revision(blob, pcb_revision);
 	if (ret)
 		return ret;
 	return imx6ul_fixup_ism330(blob);

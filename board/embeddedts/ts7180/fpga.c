@@ -14,7 +14,7 @@
 #define FPGA_RESETN		IMX_GPIO_NR(4, 11)
 
 #ifndef CONFIG_SPL_BUILD
-int fpga_get_rev(void)
+static int fpga_read_byte(unsigned int reg)
 {
 	struct udevice *dev;
 	uint8_t val = 0;
@@ -22,16 +22,27 @@ int fpga_get_rev(void)
 
 	ret = i2c_get_chip_for_busnum(2, 0x28, 2, &dev);
 	if (ret) {
-		pr_err("fpga_get_rev: ERROR: couldn't access i2c bus index 2 for FPGA\n");
+		pr_err("FPGA: couldn't access i2c bus index 2 for FPGA\n");
 		return ret;
 	}
 
-	ret = dm_i2c_read(dev, 306, &val, 1);
+	ret = dm_i2c_read(dev, reg, &val, 1);
 	if (ret != 0)
 		return ret;
 	return val;
 }
 
+int fpga_get_rev(void)
+{
+	return fpga_read_byte(306);
+}
+
+char fpga_get_pcb_rev(void)
+{
+	int rev = fpga_read_byte(312);
+
+	return rev == 'A' || rev == 'B' ? rev : '0';
+}
 #endif /* !SPL */
 
 void fpga_reset(void)
