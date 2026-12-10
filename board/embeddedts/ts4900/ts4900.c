@@ -235,6 +235,7 @@ int board_init(void)
 int board_late_init(void)
 {
 	s32 straps;
+	int bb_status;
 	u8 val;
 	struct udevice *dev;
 	char rev[2] = {0};
@@ -271,7 +272,8 @@ int board_late_init(void)
 	 * The bbdetect function automatically exports the _id and _rev variables
 	 * to the environment.
 	 */
-	if (bbdetect(bbpins, 1000) < 0)
+	bb_status = bbdetect(bbpins, 1000);
+	if (bb_status < 0)
 		printf("\nERROR READING BASEBOARD ID\n");
 	if (!led_get_by_label("red:status", &dev))
 		led_set_state(dev, LEDST_ON);
@@ -284,6 +286,9 @@ int board_late_init(void)
 	 * compatibility with existing tshwctl paradigms.
 	 */
 	env_set("board_name", "TS-4900");
+	env_set("BOARD_NAME", "TS-4900");
+	bbdetect_set_fdtfile(is_mx6dq() ? "imx6q-ts4900" : "imx6dl-ts4900",
+			    bb_status);
 	if (is_mx6dq())
 		env_set("cpu", "q");
 	if (is_mx6sdl())

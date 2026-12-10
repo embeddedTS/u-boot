@@ -19,6 +19,8 @@
 #include <linux/delay.h>
 #include <linux/sizes.h>
 
+#include "../common/bbdetect.h"
+
 DECLARE_GLOBAL_DATA_PTR;
 
 #define UART_PAD_CTRL	(PAD_CTL_PKE | PAD_CTL_PUE | PAD_CTL_PUS_100K_UP | \
@@ -204,8 +206,14 @@ int board_init(void)
 
 int board_late_init(void)
 {
+	static const struct bbdetect_pins pins = {
+		.bit = { "RED_LED#", "GREEN_LED#", "DIO_20" },
+		.in = "DIO_5",
+	};
+
 	setup_phys();
 	setup_fec();
+	bbdetect_set_fdtfile("imx6ul-ts4100", bbdetect(pins, 1000));
 
 	return 0;
 }

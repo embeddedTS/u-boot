@@ -4,4 +4,6 @@ obj-y := ts4100.o
 
 ifdef CONFIG_XPL_BUILD
 obj-y += spl.o
+else
+obj-y += ../common/bbdetect.o
 endif

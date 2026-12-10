@@ -37,4 +37,6 @@ struct bbdetect_pins {
  */
 int bbdetect(const struct bbdetect_pins pins, unsigned long delay);
 
+void bbdetect_set_fdtfile(const char *module, int detect_status);
+
 #endif // BBDETECT_H

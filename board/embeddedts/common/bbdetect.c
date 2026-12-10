@@ -71,3 +71,17 @@ int bbdetect(const struct bbdetect_pins pins, unsigned long delay)
 
 	return 0;
 }
+
+/* Linux names carrier DTBs with an unpadded hexadecimal ID. */
+void bbdetect_set_fdtfile(const char *module, int detect_status)
+{
+	char name[64];
+
+	if (!detect_status)
+		snprintf(name, sizeof(name), "%s-%lx.dtb", module,
+			 env_get_hex("baseboard_id", 0));
+	else
+		snprintf(name, sizeof(name), "%s.dtb", module);
+
+	env_set("fdtfile", name);
+}
