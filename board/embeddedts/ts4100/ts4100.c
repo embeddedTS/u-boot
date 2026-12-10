@@ -213,7 +213,8 @@ int board_late_init(void)
 
 	setup_phys();
 	setup_fec();
-	bbdetect_set_fdtfile("imx6ul-ts4100", bbdetect(pins, 1000));
+	if (bbdetect(pins, 1000) < 0)
+		puts("Could not read baseboard ID\n");
 
 	return 0;
 }
