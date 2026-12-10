@@ -341,6 +341,7 @@ int board_late_init(void)
 	struct gpio_desc pin;
 	int ret;
 
+	env_set("BOARD_NAME", "TS-7180");
 	add_board_boot_modes(NULL);
 
 	gpio_request(PUSH_SW_CPUN, "PUSH_SW_CPU#");

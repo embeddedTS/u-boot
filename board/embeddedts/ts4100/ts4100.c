@@ -190,6 +190,7 @@ int board_late_init(void)
 		.in = "DIO_5",
 	};
 
+	env_set("BOARD_NAME", "TS-4100");
 	setup_phys();
 	setup_fec();
 	carrier_detected = !bbdetect(pins, 1000);
