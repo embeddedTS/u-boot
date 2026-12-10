@@ -293,7 +293,6 @@ static int ts4900_gpio_probe(struct udevice *dev)
 		return -ENOMEM;
 
 	uc_priv->bank_name = str;
-	uc_priv->gpio_count = map->ngpios;
 
 	return 0;
 }
