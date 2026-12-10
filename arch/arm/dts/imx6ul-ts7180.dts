@@ -359,8 +359,8 @@
 			"DIG_IN_1",          "DIG_IN_2",          "DIG_IN_3",          "DIG_IN_4",
 			"SD_BOOT_JMP#",      "DIO_1_IN",          "DIO_2_IN",          "DIO_3_IN",
 			"DIO_4_IN",          "DIO_5_IN",          "DIO_6_IN",          "DIO_7_IN",
-			"",                  "",                  "",                  "",
-			"",                  "",                  "",                  "",
+			"",                  "",                  "",                  "ID2",
+			"ID3",                  "",                  "",                  "",
 			"",                  "",                  "",                  "",
 			"",                  "",                  "",                  "",
 			"",                  "",                  "BREAKER_TRIP",                  "";

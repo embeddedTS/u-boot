@@ -31,6 +31,9 @@
 #include <configs/ts7180.h>
 #include "tsfpga.h"
 #include "../common/micro/micro.h"
+#include "../common/fdt_board_info.h"
+#include "../common/imx6ul_imu.h"
+#include "../common/parse_gpio_straps.h"
 
 DECLARE_GLOBAL_DATA_PTR;
 
@@ -38,9 +41,6 @@ DECLARE_GLOBAL_DATA_PTR;
 #define U_BOOT_JMPN		IMX_GPIO_NR(3, 16)
 #define PUSH_SW_CPUN		IMX_GPIO_NR(3, 18)
 #define NO_CHRG_JMPN		IMX_GPIO_NR(3, 11)
-#define OPT_ID_1		IMX_GPIO_NR(3, 27)
-#define OPT_ID_4		IMX_GPIO_NR(3, 23)
-#define OPT_ID_5		IMX_GPIO_NR(4, 19)
 #define JTAG_FPGA_TDO		IMX_GPIO_NR(3, 24)
 #define JTAG_FPGA_TDI		IMX_GPIO_NR(3, 3)
 #define JTAG_FPGA_TMS		IMX_GPIO_NR(3, 2)
@@ -105,11 +105,6 @@ int dram_init(void)
 	gd->ram_size = imx_ddr_size();
 
 	return 0;
-}
-
-void fpga_late_init(void)
-{
-	fpga_gpio_output(EN_USB_HOST_5V, 1);
 }
 
 static iomux_v3_cfg_t const uart1_pads[] = {
@@ -305,38 +300,22 @@ int board_init(void)
 	return 0;
 }
 
-static uint32_t board_read_straps(void)
+#ifndef CONFIG_XPL_BUILD
+static int board_read_straps(void)
 {
-	uint8_t opts = 0;
+	static const char * const pins[] = { "ID1", "ID2", "ID3", "ID4", "ID5" };
+	int raw = parse_gpio_straps(pins, ARRAY_SIZE(pins));
 
-	gpio_request(OPT_ID_1, "ID1");
-	gpio_request(OPT_ID_4, "ID4");
-	gpio_request(OPT_ID_5, "ID5");
-	gpio_direction_input(OPT_ID_1);
-	gpio_direction_input(OPT_ID_4);
-	gpio_direction_input(OPT_ID_5);
-
-	opts |= (gpio_get_value(OPT_ID_1) << 0); // R31
-	opts |= (fpga_gpio_input(47) << 1); // R36
-	opts |= (fpga_gpio_input(48) << 2); // R37
-	opts |= (gpio_get_value(OPT_ID_4) << 3); // R38
-	opts |= (gpio_get_value(OPT_ID_5) << 4); // R30 (extra CPU strap)
-
-	gpio_free(OPT_ID_1);
-	gpio_free(OPT_ID_4);
-	gpio_free(OPT_ID_5);
-
-	/* Invert so 1 = populated */
-	opts = (~opts & 0x1F);
-
-	return opts;
+	return raw < 0 ? raw : (~raw & 0x1f);
 }
 
 int board_late_init(void)
 {
 	int jpr;
 	int jpsw_n;
-	uint32_t opts = board_read_straps();
+	int opts = board_read_straps();
+	struct gpio_desc pin;
+	int ret;
 
 	add_board_boot_modes(NULL);
 
@@ -367,7 +346,13 @@ int board_late_init(void)
 	else
 		env_set("jpuboot", "off");
 
-	jpr = fpga_gpio_input(SD_BOOT_JMPN);
+	ret = gpio_request_by_line_name(NULL, "SD_BOOT_JMP#", &pin, GPIOD_IS_IN);
+	if (ret)
+		return ret;
+	jpr = dm_gpio_get_value(&pin);
+	dm_gpio_free(NULL, &pin);
+	if (jpr < 0)
+		return jpr;
 	if (jpr) {
 		env_set("jpsdboot", "off");
 	} else {
@@ -376,7 +361,8 @@ int board_late_init(void)
 		env_set("boot_targets", "mmc0 mmc1 usb ethernet");
 	}
 
-	env_set_hex("opts", opts);
+	if (opts >= 0)
+		env_set_hex("opts", opts);
 
 	if (!gpio_get_value(U_BOOT_JMPN)) {
 		/* U-Boot jumper -> no autoboot */
@@ -387,15 +373,24 @@ int board_late_init(void)
 	gpio_free(U_BOOT_JMPN);
 	gpio_free(NO_CHRG_JMPN);
 
-	fpga_late_init();
+	ret = gpio_request_by_line_name(NULL, "EN_USB_HOST_5V", &pin,
+					GPIOD_IS_OUT | GPIOD_IS_OUT_ACTIVE);
+	if (ret)
+		return ret;
+	dm_gpio_free(NULL, &pin);
 	red_led_on();
 	green_led_off();
 	blue_led_off();
 	yellow_led_off();
 
-	fpga_gpio_output(EN_SD_POWER, 0);
+	ret = gpio_request_by_line_name(NULL, "EN_SD_POWER", &pin, GPIOD_IS_OUT);
+	if (ret)
+		return ret;
 	udelay(500);
-	fpga_gpio_output(EN_SD_POWER, 1);
+	ret = dm_gpio_set_value(&pin, 1);
+	dm_gpio_free(NULL, &pin);
+	if (ret)
+		return ret;
 
 	env_set("board_name", "TS-7180");
 	env_set("board", "ts7180");
@@ -406,75 +401,23 @@ int board_late_init(void)
 
 
 
-static int fixup_ism330(void *blob)
-{
-	const char fdtpath[] = "/soc/bus@2100000/i2c@21a0000/gyro@6a";
-	const char *compatible = NULL;
-	struct udevice *chip;
-	struct udevice *bus;
-	uint8_t value;
-	int ret;
-
-	ret = uclass_get_device_by_seq(UCLASS_I2C, 0, &bus);
-	if (ret)
-		return 1;
-
-	ret = i2c_get_chip(bus, 0x6a, 1, &chip);
-	if (ret)
-		return 1;
-
-	/* WHOAMI register */
-	ret = dm_i2c_read(chip, 0x0f, &value, 1);
-	if (ret) {
-		printf("fixup_ism330: No IMU found\n");
-		return 0;
-	}
-	switch (value) {
-	case 0x6b:
-		compatible = "st,ism330dhcx";
-		break;
-	case 0x6a:
-		compatible = "st,ism330dlc";
-		break;
-	default:
-		printf("fixup_ism330: Unknown whoami (0x%X)\n", value);
-		return 1;
-	}
-	return fdt_find_and_setprop(blob, fdtpath, "compatible", compatible,
-				    strlen(compatible) + 1, 0);
-}
-
-int fdt_update_straps(void *fdt)
-{
-	u32 val = cpu_to_fdt32(board_read_straps());
-	int chosen_node;
-	int ret;
-
-	chosen_node = fdt_path_offset(fdt, "/chosen");
-	if (chosen_node < 0) {
-		printf("Failed to find /chosen node: %d\n", chosen_node);
-		return -1;
-	}
-
-	ret = fdt_setprop(fdt, chosen_node, "resistor-straps", &val, sizeof(val));
-	if (ret < 0) {
-		printf("Failed to set property resistor-straps: %d\n", ret);
-		return -1;
-	}
-
-	return 0;
-}
-
 int ft_board_setup(void *blob, struct bd_info *bd)
 {
-	int ret = 0;
+	int opts = board_read_straps();
+	int ret;
 
-	ret |= fdt_update_straps(blob);
-	ret |= fixup_ism330(blob);
-
-	return ret;
+	if (opts < 0)
+		return opts;
+	ret = ets_fdt_set_bom_options(blob, opts);
+	if (ret)
+		return ret;
+	ret = ets_fdt_set_pcb_revision(blob, "D");
+	if (ret)
+		return ret;
+	return imx6ul_fixup_ism330(blob);
 }
 
+#endif /* !CONFIG_XPL_BUILD */
 #ifdef CONFIG_USB_EHCI_MX6
 #define USB_OTHERREGS_OFFSET	0x800
 #define UCTRL_PWR_POL		(1 << 9)

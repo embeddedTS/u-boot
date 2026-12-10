@@ -19,6 +19,9 @@
 #include <linux/delay.h>
 #include <linux/sizes.h>
 
+#include "../common/parse_gpio_straps.h"
+#include "../common/fdt_board_info.h"
+
 DECLARE_GLOBAL_DATA_PTR;
 
 #define UART_PAD_CTRL	(PAD_CTL_PKE | PAD_CTL_PUE | PAD_CTL_PUS_100K_UP | \
@@ -147,6 +150,29 @@ int board_init(void)
 
 	return 0;
 }
+
+#ifndef CONFIG_XPL_BUILD
+int ft_board_setup(void *blob, struct bd_info *bd)
+{
+	static const char * const pins[] = {
+		"RES_STRAP_0", "RES_STRAP_1", "RES_STRAP_2", "RES_STRAP_3",
+	};
+	static const iomux_v3_cfg_t pads[] = {
+		MX6_PAD_LCD_DATA18__GPIO3_IO23 | MUX_PAD_CTRL(0x1b020),
+		MX6_PAD_LCD_DATA19__GPIO3_IO24 | MUX_PAD_CTRL(0x1b020),
+		MX6_PAD_LCD_DATA22__GPIO3_IO27 | MUX_PAD_CTRL(0x1b020),
+		MX6_PAD_LCD_DATA23__GPIO3_IO28 | MUX_PAD_CTRL(0x1b020),
+	};
+	int opts;
+
+	imx_iomux_v3_setup_multiple_pads(pads, ARRAY_SIZE(pads));
+	mdelay(1);
+	opts = parse_gpio_straps(pins, ARRAY_SIZE(pins));
+	if (opts < 0)
+		return opts;
+	return ets_fdt_set_bom_options(blob, opts);
+}
+#endif
 
 int board_phy_config(struct phy_device *phydev)
 {

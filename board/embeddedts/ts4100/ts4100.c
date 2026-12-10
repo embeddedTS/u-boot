@@ -3,6 +3,7 @@
  * Copyright (C) 2016-2022 Technologic Systems, Inc. dba embeddedTS
  */
 
+#include <env.h>
 #include <init.h>
 #include <asm/arch/clock.h>
 #include <asm/arch/crm_regs.h>
@@ -20,6 +21,7 @@
 #include <linux/sizes.h>
 
 #include "../common/bbdetect.h"
+#include "../common/fdt_board_info.h"
 
 DECLARE_GLOBAL_DATA_PTR;
 
@@ -46,8 +48,6 @@ DECLARE_GLOBAL_DATA_PTR;
 #define PHY1_ISOLATE	IMX_GPIO_NR(2, 7)
 #define PHY2_ISOLATE	IMX_GPIO_NR(2, 15)
 #define EN_EMMC_PWR	IMX_GPIO_NR(5, 2)
-#define TS4100_FPGA_GPIO_I2C	2
-#define ETH_PHY_RESET		24
 
 static const iomux_v3_cfg_t uart1_pads[] = {
 	MX6_PAD_UART1_TX_DATA__UART1_DCE_TX | MUX_PAD_CTRL(UART_PAD_CTRL),
@@ -129,35 +129,9 @@ static void setup_fec(void)
 	enable_enet_clk(1);
 }
 
-static int ts4100_fpga_gpio_output(unsigned int gpio, int value)
-{
-	struct udevice *chip;
-	u8 reg;
-	int ret;
-
-	ret = i2c_get_chip_for_busnum(TS4100_FPGA_GPIO_I2C, 0x28, 2, &chip);
-	if (ret)
-		return ret;
-
-	ret = dm_i2c_read(chip, gpio, &reg, sizeof(reg));
-	if (ret)
-		return ret;
-
-	if (value)
-		reg |= BIT(1);
-	else
-		reg &= ~BIT(1);
-
-	ret = dm_i2c_write(chip, gpio, &reg, sizeof(reg));
-	if (ret || (reg & BIT(0)))
-		return ret;
-
-	reg |= BIT(0);
-	return dm_i2c_write(chip, gpio, &reg, sizeof(reg));
-}
-
 static void setup_phys(void)
 {
+	struct gpio_desc reset;
 	int ret;
 
 	/* The MXC I2C driver does not configure pinmux from the device tree. */
@@ -185,15 +159,18 @@ static void setup_phys(void)
 	gpio_direction_output(PHY1_ISOLATE, 0);
 	gpio_direction_output(PHY2_ISOLATE, 0);
 	/* ETH_PHY_RESET# is active low: hold the PHY in reset while powering it. */
-	ret = ts4100_fpga_gpio_output(ETH_PHY_RESET, 0);
+	ret = gpio_request_by_line_name(NULL, "ETH_PHY_RESET#", &reset, GPIOD_IS_OUT);
 	if (ret)
 		printf("Warning: could not assert Ethernet PHY reset (%d)\n", ret);
 	mdelay(5);
 	gpio_direction_output(EN_ETH_PHY_PWR, 1);
 	mdelay(15);
-	ret = ts4100_fpga_gpio_output(ETH_PHY_RESET, 1);
-	if (ret)
-		printf("Warning: could not release Ethernet PHY reset (%d)\n", ret);
+	if (!ret) {
+		ret = dm_gpio_set_value(&reset, 1);
+		dm_gpio_free(NULL, &reset);
+		if (ret)
+			printf("Warning: could not release Ethernet PHY reset (%d)\n", ret);
+	}
 	imx_iomux_v3_setup_multiple_pads(fec_pads, ARRAY_SIZE(fec_pads));
 }
 
@@ -204,6 +181,8 @@ int board_init(void)
 	return 0;
 }
 
+static bool carrier_detected;
+
 int board_late_init(void)
 {
 	static const struct bbdetect_pins pins = {
@@ -213,10 +192,37 @@ int board_late_init(void)
 
 	setup_phys();
 	setup_fec();
-	if (bbdetect(pins, 1000) < 0)
+	carrier_detected = !bbdetect(pins, 1000);
+	if (!carrier_detected)
 		puts("Could not read baseboard ID\n");
 
 	return 0;
+}
+
+int ft_board_setup(void *blob, struct bd_info *bd)
+{
+	struct udevice *fpga;
+	u8 options;
+	int ret;
+
+	ret = i2c_get_chip_for_busnum(2, 0x28, 2, &fpga);
+	if (ret)
+		return ret;
+	ret = dm_i2c_read(fpga, 308, &options, 1);
+	if (ret)
+		return ret;
+	ret = ets_fdt_set_bom_options(blob, options & 0x1f);
+	if (ret)
+		return ret;
+
+	if (!carrier_detected)
+		return 0;
+
+	ret = ets_fdt_set_bbid(blob, env_get_hex("baseboard_id", 0));
+	if (ret)
+		return ret;
+
+	return ets_fdt_set_bbrev(blob, env_get_hex("baseboard_rev", 0));
 }
 
 int board_phy_config(struct phy_device *phydev)

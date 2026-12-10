@@ -9,7 +9,7 @@ ifdef CONFIG_XPL_BUILD
 endif
 
 ifndef CONFIG_SPL_BUILD
-	obj-y += ../common/micro/micro.o
+	obj-y += ../common/micro/micro.o ../common/imx6ul_imu.o ../common/fdt_board_info.o ../common/parse_gpio_straps.o
 endif
 
 obj-y += led.o

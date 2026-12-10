@@ -12,15 +12,8 @@
 
 #include "tsfpga.h"
 #include "parse_strap.h"
+#include "../common/parse_gpio_straps.h"
 
-#define	NAND_CE0_B	IMX_GPIO_NR(4, 13)	/* Bit 0 / IO opt bit 0 */
-#define	UART2_TX_DATA	IMX_GPIO_NR(1, 20)	/* Bit 1 / IO opt bit 1 */
-#define	UART5_TX_DATA	IMX_GPIO_NR(1, 30)	/* Bit 2 / IO opt bit 2 */
-#define	UART4_TX_DATA	IMX_GPIO_NR(1, 28)	/* Bit 3 / IO opt bit 3 */
-#define	UART3_TX_DATA	IMX_GPIO_NR(1, 24)	/* Bit 4 / IO model bit 0 */
-#define	LCD_DATA08	IMX_GPIO_NR(3, 13)	/* Bit 5 / IO model bit 1 */
-#define	NAND_CE1_B	IMX_GPIO_NR(4, 14)	/* Bit 6 / IO model bit 2 */
-#define	UART3_CTS_B	IMX_GPIO_NR(1, 26)	/* Bit 7 / IO model bit 3 */
 #define	JTAG_TDO_N15	IMX_GPIO_NR(1, 12)	/* Rev B on pad N15 */
 
 #define STRAP_PAD_PU_CTRL (PAD_CTL_PUS_100K_UP | PAD_CTL_PKE | PAD_CTL_PUE | \
@@ -130,19 +123,8 @@ const char get_cpu_board_version_char(void)
 }
 
 /* These are ordered from bit 0, to highest bit */
-static unsigned io_opts_gpio[] = {
-	NAND_CE0_B,
-	UART2_TX_DATA,
-	UART5_TX_DATA,
-	UART4_TX_DATA,
-};
-
-static unsigned io_model_gpio[] = {
-	UART3_TX_DATA,
-	LCD_DATA08,
-	NAND_CE1_B,
-	UART3_CTS_B,
-};
+static const char * const io_opts_gpio[] = { "IO_OPT0", "IO_OPT1", "IO_OPT2", "IO_OPT3" };
+static const char * const io_model_gpio[] = { "IO_MODEL0", "IO_MODEL1", "IO_MODEL2", "IO_MODEL3" };
 
 static unsigned cpu_opts_fpga_bank2[] = {
 	3, // B8 pad / R29
@@ -179,6 +161,7 @@ int board_read_straps(uint32_t *cpu_straps, uint32_t *io_opts, uint32_t *io_mode
 	static uint32_t saved_io_model;
 	static bool read = 0;
 	uint32_t fpga_straps;
+	int opts, model;
 	int i;
 
 	if (!read) {
@@ -196,29 +179,13 @@ int board_read_straps(uint32_t *cpu_straps, uint32_t *io_opts, uint32_t *io_mode
 		/* 1 == populated */
 		*cpu_straps ^= GENMASK(ARRAY_SIZE(cpu_opts_fpga_bank2)-1, 0);
 
-		/* Requst all needed CPU pins */
-		for (i = 0; i < ARRAY_SIZE(io_opts_gpio); i++) {
-			gpio_request(io_opts_gpio[i], "strap");
-			gpio_direction_input(io_opts_gpio[i]);
-		}
+		opts = parse_gpio_straps(io_opts_gpio, ARRAY_SIZE(io_opts_gpio));
+		model = parse_gpio_straps(io_model_gpio, ARRAY_SIZE(io_model_gpio));
 
-		for (i = 0; i < ARRAY_SIZE(io_model_gpio); i++) {
-			gpio_request(io_model_gpio[i], "strap");
-			gpio_direction_input(io_model_gpio[i]);
-		}
-
-		/* Read pins */
-		for (i = 0; i < ARRAY_SIZE(io_opts_gpio); i++) {
-			*io_opts |= gpio_get_value(io_opts_gpio[i]) << i;
-		}
-		/* 1 == populated */
-		*io_opts ^= GENMASK(ARRAY_SIZE(io_opts_gpio)-1, 0);
-
-		for (i = 0; i < ARRAY_SIZE(io_model_gpio); i++) {
-			*io_model |= gpio_get_value(io_model_gpio[i]) << i;
-		}
-		/* 1 == populated */
-		*io_model ^= GENMASK(ARRAY_SIZE(io_model_gpio)-1, 0);
+		if (opts < 0 || model < 0)
+			return -EIO;
+		*io_opts = ~opts & 0xf;
+		*io_model = ~model & 0xf;
 
 		read = 1;
 		saved_cpu_straps = *cpu_straps;

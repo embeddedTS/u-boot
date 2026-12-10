@@ -29,6 +29,8 @@
 #include "parse_strap.h"
 #include "tsfpga.h"
 #include "../common/micro/micro.h"
+#include "../common/fdt_board_info.h"
+#include "../common/imx6ul_imu.h"
 
 DECLARE_GLOBAL_DATA_PTR;
 
@@ -506,7 +508,8 @@ int board_late_init(void)
 	uint32_t io_opts;
 
 	imx_iomux_v3_setup_multiple_pads(misc_pads, ARRAY_SIZE(misc_pads));
-	board_read_straps(&cpu_opts, &io_opts, &io_model);
+	if (board_read_straps(&cpu_opts, &io_opts, &io_model))
+		return -EIO;
 	env_set("model", "7100");
 	env_set_hex("opts", cpu_opts);
 	env_set_hex("io_opts", io_opts);
@@ -530,96 +533,29 @@ int board_late_init(void)
 	return 0;
 }
 
-static int fixup_ism330(void *blob)
-{
-	const char fdtpath[] = "/soc/bus@2100000/i2c@21a0000/gyro@6a";
-	const char *compatible = NULL;
-	struct udevice *chip;
-	struct udevice *bus;
-	uint8_t value;
-	int ret;
-
-	ret = uclass_get_device_by_seq(UCLASS_I2C, 0, &bus);
-	if (ret)
-		return 1;
-
-	ret = i2c_get_chip(bus, 0x6a, 1, &chip);
-	if (ret)
-		return 1;
-
-	/* WHOAMI register */
-	ret = dm_i2c_read(chip, 0x0f, &value, 1);
-	if (ret) {
-		printf("fixup_ism330: No IMU found\n");
-		return 0;
-	}
-	switch (value) {
-		case 0x6b:
-			compatible = "st,ism330dhcx";
-			break;
-		case 0x6a:
-			compatible = "st,ism330dlc";
-			break;
-		default:
-			printf("fixup_ism330: Unknown whoami (0x%X)\n", value);
-			return 1;
-	}
-	return fdt_find_and_setprop(blob, fdtpath, "compatible", compatible,
-				    strlen(compatible) + 1, 0);
-}
-
-int fdt_update_straps(void *fdt)
-{
-	uint32_t cpu_opts;
-	uint32_t io_model;
-	uint32_t io_opts;
-	char pcb_revision[2] = {0};
-	int chosen_node;
-	int ret;
-
-	board_read_straps(&cpu_opts, &io_opts, &io_model);
-	cpu_opts = cpu_to_fdt32(cpu_opts);
-	io_opts = cpu_to_fdt32(io_opts);
-	io_model = cpu_to_fdt32(io_model);
-	pcb_revision[0] = get_cpu_board_version_char();
-
-	chosen_node = fdt_path_offset(fdt, "/chosen");
-	if (chosen_node < 0) {
-		printf("Failed to find /chosen node: %d\n", chosen_node);
-		return -1;
-	}
-
-	ret = fdt_setprop(fdt, chosen_node, "cpu-options", &cpu_opts, sizeof(cpu_opts));
-	if (ret < 0) {
-		printf("Failed to set property cpu-straps: %d\n", ret);
-		return -1;
-	}
-	ret = fdt_setprop(fdt, chosen_node, "io-model", &io_model, sizeof(io_model));
-	if (ret < 0) {
-		printf("Failed to set property cpu-straps: %d\n", ret);
-		return -1;
-	}
-	ret = fdt_setprop(fdt, chosen_node, "io-options", &io_opts, sizeof(io_opts));
-	if (ret < 0) {
-		printf("Failed to set property cpu-straps: %d\n", ret);
-		return -1;
-	}
-	ret = fdt_setprop_string(fdt, chosen_node, "pcb-revision", pcb_revision);
-	if (ret < 0) {
-		printf("Failed to set property pcb-revision: %d\n", ret);
-		return -1;
-	}
-
-	return 0;
-}
-
 int ft_board_setup(void *blob, struct bd_info *bd)
 {
-	int ret = 0;
+	u32 cpu, opts, model;
+	char rev[] = { get_cpu_board_version_char(), 0 };
+	int ret;
 
-	ret |= fixup_ism330(blob);
-	ret |= fdt_update_straps(blob);
+	ret = board_read_straps(&cpu, &opts, &model);
+	if (ret)
+		return ret;
+	ret = ets_fdt_set_cpu_options(blob, cpu);
+	if (ret)
+		return ret;
+	ret = ets_fdt_set_io_options(blob, opts);
+	if (ret)
+		return ret;
+	ret = ets_fdt_set_io_model(blob, model);
+	if (ret)
+		return ret;
+	ret = ets_fdt_set_pcb_revision(blob, rev);
+	if (ret)
+		return ret;
 
+	imx6ul_fixup_ism330(blob);
 	return 0;
 }
 

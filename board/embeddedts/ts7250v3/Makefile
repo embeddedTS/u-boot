@@ -8,5 +8,5 @@ obj-y += spl.o
 endif
 
 ifndef CONFIG_SPL_BUILD
-obj-y += mfg.o super.o
+obj-y += mfg.o super.o ../common/imx6ul_imu.o ../common/fdt_board_info.o
 endif

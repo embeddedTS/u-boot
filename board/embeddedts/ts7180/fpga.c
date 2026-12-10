@@ -32,55 +32,6 @@ int fpga_get_rev(void)
 	return val;
 }
 
-/*
- * See: https://docs.embeddedTS.com/TS-7180#FPGA
- */
-void fpga_gpio_output(int io, int value)
-{
-	uint8_t val;
-	struct udevice *dev;
-	uint8_t ret;
-
-	// OE
-	val = 0x1;
-	// DATA
-	if (value)
-		val |= 0x2;
-
-	debug("fpga_gpio_output: Write: Adr 0x28, subadr 0x%X\n", io);
-	ret = i2c_get_chip_for_busnum(2, 0x28, 2, &dev);
-	if (ret) {
-		pr_err("fpga_gpio_output: couldn't get i2c bus index 2\n");
-		return;
-	}
-
-	dm_i2c_write(dev, io, &val, 1);
-	debug("Write GPIO: val => 0x%X for 0x%X\n", val, value);
-}
-
-int fpga_gpio_input(int io)
-{
-	uint8_t val = 0;
-	struct udevice *dev;
-	uint8_t ret;
-
-	debug("Write/READ GPIO: Adr 0x28, io 0x%X\n", io);
-	ret = i2c_get_chip_for_busnum(2, 0x28, 2, &dev);
-	if (ret) {
-		pr_err("fpga_gpio_input: couldn't get i2c bus index 2, ret=%d\n", ret);
-		return ret;
-	}
-
-	ret = dm_i2c_write(dev, io, &val, 1);
-	if (ret) {
-		pr_err("fpga_gpio_input: write value to bus 2 failed\n");
-		return ret;
-	}
-	dm_i2c_read(dev, io, &val, 1);
-
-
-	return (val & 0x4) ? 1 : 0;
-}
 #endif /* !SPL */
 
 void fpga_reset(void)
