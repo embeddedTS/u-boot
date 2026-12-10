@@ -41,20 +41,6 @@ static iomux_v3_cfg_t const rev_pads[] = {
 	MX6_PAD_JTAG_TDO__GPIO1_IO12 | MUX_PAD_CTRL(STRAP_PAD_PU_CTRL),
 };
 
-const char *get_board_name(void)
-{
-	uint32_t cpu_opts;
-	uint32_t io_model;
-	uint32_t io_opts;
-	board_read_straps(&cpu_opts, &io_opts, &io_model);
-
-	if (io_model == 1) {
-		return "TS-7100-Z";
-	} else {
-		return "TS-7100";
-	}
-}
-
 /* Starting from Rev C schematic, a table was defined of all current and future
  * PCB revisions.
  *

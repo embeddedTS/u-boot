@@ -516,7 +516,7 @@ int board_late_init(void)
 		 "imx6ul-ts7100-%d.dtb", io_model);
 	env_set("fdtfile", fdtfile);
 
-	env_set("board_name", get_board_name());
+	env_set("BOARD_NAME", "TS-7100");
 	rev_as_str[0] = get_cpu_board_version_char();
 	env_set("board_rev", rev_as_str);
 
