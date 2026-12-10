@@ -35,7 +35,7 @@
 	"pxefile_addr_r=" __stringify(CONFIG_LOADADDR) "\0" \
 	"console=ttymxc0,115200\0" \
 	"silo_chrg_pct=0\0" \
-	TS_IMX6UL_NFSBOOT_ENV
+	TS_IMX6UL_BOOT_ENV
 
 #define CFG_SYS_MEMTEST_START		0x80000000
 #define CFG_SYS_MEMTEST_END		(CFG_SYS_MEMTEST_START + 0x20000000)

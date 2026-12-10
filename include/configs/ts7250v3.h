@@ -50,6 +50,6 @@
 	"console=ttymxc0,115200\0" \
 	"boot_targets=usb0 mmc1 mmc0 dhcp pxe\0" \
 	"clearenv=mmc dev 0 1; mmc erase 800 2000; mmc erase C00 2000;\0" \
-	TS_IMX6UL_NFSBOOT_ENV
+	TS_IMX6UL_BOOT_ENV
 
 #endif /* __TS7250V3_CONFIG_H */

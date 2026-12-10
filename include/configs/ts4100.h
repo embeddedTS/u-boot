@@ -25,7 +25,7 @@
 	"fdt_addr_r=0x83000000\0" \
 	"fdtfile=imx6ul-ts4100.dtb\0" \
 	"console=ttymxc0,115200\0" \
-	TS_IMX6UL_NFSBOOT_ENV
+	TS_IMX6UL_BOOT_ENV
 
 #define CFG_SYS_LOAD_ADDR		CONFIG_LOADADDR
 #define CFG_SYS_HZ			1000
