@@ -16,6 +16,7 @@
 #include <extension_board.h>
 #include <i2c.h>
 #include <led.h>
+#include <linux/bitfield.h>
 #include <linux/errno.h>
 #include <linux/delay.h>
 #include <asm/gpio.h>
@@ -74,9 +75,10 @@ static const iomux_v3_cfg_t enet_pads[] = {
 
 /* Option strap handling */
 static const char * const strap_pins[] = {
-	"REV_STRAP",
+	"REV_STRAP_B",
 	"REV_STRAP_D",
-	"REV_STRAP_E",
+	"REV_STRAP_G",
+	"REV_STRAP_H",
 };
 
 static void setup_usb(void)
@@ -89,6 +91,7 @@ static void setup_usb(void)
 }
 
 #if 0
+/* NOTE: not needed for marvell phy, may be needed for micrel phy! */
 int board_phy_config(struct phy_device *phydev)
 {
 	int ret;
@@ -101,6 +104,7 @@ int board_phy_config(struct phy_device *phydev)
 	/* Set AN FLP Burst Transmit HI -- 16 ms */
 	ksz9031_phy_extended_write(phydev, 0x0, 0x4, 0x4000, 0x0006);
 
+
 	/* Only advertize 100 Mbit or lower to reduce link time. */
 	ret = phy_set_supported(phydev, SPEED_100);
 	if (ret)
@@ -112,6 +116,7 @@ int board_phy_config(struct phy_device *phydev)
 			return ret;
 	}
 #endif
+
 
 	return 0;
 }
@@ -235,7 +240,6 @@ int board_init(void)
 	if (peripheral_init() < 0)
 		printf("\nERROR RESETTING FPGA AND USB PERIPHERALS!\n");
 
-
 	if (IS_ENABLED(CONFIG_USB_ECHI_MX6))
 		setup_usb();
 
@@ -244,7 +248,18 @@ int board_init(void)
 
 int checkboard(void)
 {
-	printf("FPGA:  XXX\n");
+	u8 fpga_rev;
+	struct udevice *i2c_dev;
+
+	if (i2c_get_chip_for_busnum(0, 0x28, 2, &i2c_dev) < 0)
+		printf("\nERROR SETTING UP FPGA REV READ\n");
+
+	if (dm_i2c_read(i2c_dev, 51, &fpga_rev, 1) < 0)
+		printf("FPGA:  -1\n");
+	else
+		printf("FPGA:  %d\n", FIELD_GET(0xF0, fpga_rev));
+
+	/* TODO: uC rev */
 	printf("Wiz:   XXX\n");
 
 	return 0;
@@ -254,7 +269,7 @@ int board_late_init(void)
 {
 	s32 straps;
 	u8 val;
-	struct udevice *dev;
+	struct udevice *i2c_dev;
 	char rev[2] = {0};
 
 	/* We don't need to create our own custom struct boot_mode structure
@@ -273,30 +288,42 @@ int board_late_init(void)
 		printf("\nERROR STRAPPING ENET PHY!\n");
 #endif
 
-	env_set("board_name", "TS-7970");
-#if 0
-	/* Issue off board reset, optionally read sdboot jumper, and enable
-	 * USB 5 V rail.
-	 */
+	if (IS_ENABLED(CONFIG_ENV_VARS_UBOOT_RUNTIME_CONFIG)) {
+		env_set("board_name", "TS-7970");
 
+		if (is_mx6dq())
+			env_set("cpu", "q");
+		if (is_mx6sdl())
+			env_set("cpu", "dl");
 
-	/* TODO: */
-	straps = parse_gpio_straps(strap_pins, ARRAY_SIZE(strap_pins));
-	if (straps < 0)
-		printf("\nERROR READING CPU STRAP IO\n");
-	rev[0] = ts4900_pcb_rev_char(straps);
-	env_set("board_rev", rev);
+		straps = parse_gpio_straps(strap_pins, ARRAY_SIZE(strap_pins));
+		if (straps < 0)
+			printf("\nERROR READING CPU STRAP IO\n");
+		rev[0] = ts7970_pcb_rev_char(straps);
+		env_set("board_rev", rev);
 
-	if (i2c_get_chip_for_busnum(0, 0x28, 1, &dev) < 0)
-		printf("\nERROR SETTING UP FPGA I2C READ\n");
+		/* The FPGA register strap order and the order we present them
+		 * to the user differ. The FPGA order is:
+		 * [3:0] = {R39, R34, R36, R37}
+		 *
+		 * The order they are presented in is:
+		 * [3:0] = {R39, R37, R36, R34}
+		 */
+		if (i2c_get_chip_for_busnum(0, 0x28, 2, &i2c_dev) < 0)
+			printf("\nERROR SETTING UP FPGA STRAP READ\n");
 
-	if (dm_i2c_read(dev, 51, &val, 1)) {
-		printf("\nERROR READING FPGA\n");
-		env_set_hex("bom_options", -1);
-	} else {
-		env_set_hex("bom_options", val);
+		if (dm_i2c_read(i2c_dev, 51, &val, 1) < 0) {
+			printf("\nERROR READING FPGA STRAPS\n");
+			env_set_hex("bom_options", -1);
+		} else {
+			/* Match the bit order emitted by tshwctl */
+			val = (((val & BIT(3))) |
+			       ((val & BIT(0)) << 2) |
+			       ((val & BIT(1))) |
+			       ((val & BIT(2)) >> 2));
+			env_set_hex("bom_options", val);
+		}
 	}
-#endif
 
 	return 0;
 }
@@ -305,15 +332,7 @@ int ft_board_setup(void *blob, struct bd_info *bd)
 {
 	const char *env_conf = "ts7970-v1";
 
-	return -1;
-
 	if (ets_fdt_set_bom_options(blob, (u32)env_get_hex("bom_options", -1)) < 0)
-		goto ft_out;
-
-	if (ets_fdt_set_bbid(blob, (u32)env_get_hex("baseboard_id", -1)) < 0)
-		goto ft_out;
-
-	if (ets_fdt_set_bbrev(blob, (u32)env_get_hex("baseboard_rev", -1)) < 0)
 		goto ft_out;
 
 	if (ets_fdt_set_pcb_revision(blob, env_get("board_rev")) < 0)
