@@ -96,15 +96,6 @@ static const iomux_v3_cfg_t i2c1_pads_i2c[] = {
 	IOMUX_PADS(PAD_EIM_D28__I2C1_SDA | MUX_PAD_CTRL(I2C_PAD_CTRL)), // SDA
 };
 
-#if 0
-static const iomux_v3_cfg_t led_pads[] = {
-	/* RED_LED# */
-	IOMUX_PADS(PAD_GPIO_2__GPIO1_IO02	| MUX_PAD_CTRL(NO_PAD_CTRL)),
-	/* GREEN_LED# */
-	IOMUX_PADS(PAD_EIM_CS1__GPIO2_IO24	| MUX_PAD_CTRL(NO_PAD_CTRL)),
-};
-#endif
-
 static const iomux_v3_cfg_t cpu_strap_pads[] = {
 	IOMUX_PADS(PAD_SD4_DAT3__GPIO2_IO11	| MUX_PAD_CTRL(GPIO_PAD_CTRL)), // A/C strap
 	IOMUX_PADS(PAD_CSI0_DAT19__GPIO6_IO05	| MUX_PAD_CTRL(GPIO_PAD_CTRL)), // D strap
