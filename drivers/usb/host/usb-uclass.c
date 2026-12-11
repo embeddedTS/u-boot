@@ -492,6 +492,11 @@ int usb_setup_ehci_gadget(struct ehci_ctrl **ctlrp)
 	if (ret)
 		return ret;
 
+	/* Read dr_mode before overriding the port role for this gadget. */
+	ret = device_of_to_plat(dev);
+	if (ret)
+		return ret;
+
 	plat = dev_get_plat(dev);
 	plat->init_type = USB_INIT_DEVICE;
 	ret = device_probe(dev);
