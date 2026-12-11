@@ -11,6 +11,7 @@
 
 #include <asm/mach-imx/sys_proto.h>
 #include <asm/types.h>
+#include <fuse.h>
 #include <stddef.h>
 #include <stdio.h>
 
@@ -37,29 +38,16 @@
  * Rev G:
  *   Exact same mechanical layout as Rev F, grounds a CPU pin as strap indicator.
  *   Therefore, no longer need to check for the OTP fuse.
- *
- * Since the strap meaning has been otherwise uniform in use through history,
- * with any specific bit in the normalized output not having any real meaning,
- * the full space is arbitrarily remapped to an enum and we just match it from
- * that.
  */
-enum rev_normal {
-	REV_A = 0,
-	REV_B,
-	REV_C, // Unused, but, here for completeness
-	REV_D,
-	REV_E, // Indistinguishable from Rev D
-	REV_F,
-	REV_G,
-	REV_H,
-};
 
 #define B_BIT	BIT(0)
 #define D_BIT	BIT(1)
 #define G_BIT	BIT(2)
 #define H_BIT	BIT(3)
-static inline enum rev_normal normalize_pcb_rev(u8 cpu_strap)
+static inline char normalize_pcb_rev(u8 cpu_strap)
 {
+	u32 fuse;
+
 	/* This whole table is pulled from the original mapping done in
 	 * the original u-boot-imx BSP.
 	 *
@@ -67,15 +55,26 @@ static inline enum rev_normal normalize_pcb_rev(u8 cpu_strap)
 	 * asserted/set!
 	 */
 	if (!(cpu_strap & H_BIT))
-		return REV_H;
+		return 'H';
 
 	if (!(cpu_strap & G_BIT))
-		return REV_G;
+		return 'G';
 
 	/* If we made it here, then we need to test for the Rev F bit that is
 	 * set in OTP fuses.
+	 *
+	 * It is set in GP1, bit 0. GP1 is bank 4, word 6.
 	 */
-	/* TODO */
+	if (IS_ENABLED(CONFIG_MXC_OCOTP)) {
+		if (fuse_read(4, 6, &fuse)) {
+			printf("\nUNABLE TO READ GP1 FUSE\n");
+		} else {
+			if (fuse & BIT(0))
+				return 'F';
+		}
+	} else {
+		printf("\nCannot determine exact PCB rev without MXC_OCOTP\n");
+	}
 
 	/* Note that we diverge slightly from the original implementation here.
 	 * The original u-boot-imx strap decoding would verify B_BIT is low before
@@ -90,12 +89,12 @@ static inline enum rev_normal normalize_pcb_rev(u8 cpu_strap)
 	 */
 
 	if (!(cpu_strap & D_BIT))
-		return REV_D; // Both D and E return this.
+		return 'D'; // Both D and E return this.
 
 	if (!(cpu_strap & B_BIT))
-		return REV_B;
+		return 'B';
 
-	return REV_A;
+	return 'A';
 }
 
 /* The order of cpu_strap is MSB is the highest PCB lettered strap. i.e. the
@@ -105,9 +104,5 @@ static inline enum rev_normal normalize_pcb_rev(u8 cpu_strap)
  */
 char ts7970_pcb_rev_char(u8 cpu_strap)
 {
-	/* Since we normalize to a linear enum and the normalization process
-	 * returns the correct value from that, our rev char can simply add the
-	 * enum offset to the 'A' character and that is the correct Rev.
-	 */
-	return ('A' + (char)normalize_pcb_rev(cpu_strap));
+	return normalize_pcb_rev(cpu_strap);
 }
