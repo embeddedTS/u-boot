@@ -158,15 +158,16 @@ static void setup_phys(void)
 	gpio_direction_output(PHY2_CONFIG_2, 0);
 	gpio_direction_output(PHY1_ISOLATE, 0);
 	gpio_direction_output(PHY2_ISOLATE, 0);
-	/* ETH_PHY_RESET# is active low: hold the PHY in reset while powering it. */
-	ret = gpio_request_by_line_name(NULL, "ETH_PHY_RESET#", &reset, GPIOD_IS_OUT);
+	/* The FPGA inverts this GPIO before driving ETH_PHY_RESET#. */
+	ret = gpio_request_by_line_name(NULL, "ETH_PHY_RESET#", &reset,
+					GPIOD_IS_OUT | GPIOD_IS_OUT_ACTIVE);
 	if (ret)
 		printf("Warning: could not assert Ethernet PHY reset (%d)\n", ret);
 	mdelay(5);
 	gpio_direction_output(EN_ETH_PHY_PWR, 1);
 	mdelay(15);
 	if (!ret) {
-		ret = dm_gpio_set_value(&reset, 1);
+		ret = dm_gpio_set_value(&reset, 0);
 		dm_gpio_free(NULL, &reset);
 		if (ret)
 			printf("Warning: could not release Ethernet PHY reset (%d)\n", ret);
