@@ -91,6 +91,7 @@
 };
 
 &fec {
+	phy-mode = "rgmii-id";
 	phy-handle = <&mv88e1512>;
 
 	mdio {
@@ -111,6 +112,19 @@
  * so we can cleanly grab them as GPIO after the devicetree has loaded, but
  * before any of the networking drivers have loaded.
  */
+&gpio1 {
+	gpio-line-names = "", "", "", "", "", "", "", "", "", "", "", "", "",
+		"", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
+		"REV_STRAP_G";
+};
+
+&gpio2 {
+	gpio-line-names = "", "", "", "REV_STRAP_H", "", "", "", "", "", "", "",
+		"USB_HUB_RESET#", "", "", "", "", "", "", "",
+		"EN_MODBUS_24V", "", "I210_RESET#", "EN_USB_5V", "BUS_CS",
+		"", "MODBUS_FAULT", "BUS_DIR", "BUS_ALE#", "", "BUS_BHE#", "", "";
+};
+
 &gpio4 {
 	gpio-line-names = "", "", "", "", "", "", "", "", "", "", "", "", "",
 		"", "", "", "", "", "", "", "ENET_PHY_RST", "", "", "", "", "",
@@ -122,6 +136,10 @@
 		"", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
 		"RGMII_RX_CTL", "RGMII_RD0", "", "RGMII_RD1", "RGMII_RD2",
 		"RGMII_RD3", "RGMII_RXC", "DIO_13";
+};
+
+&gpio7 {
+	gpio-line-names = "REV_STRAP_D", "REV_STRAP_B";
 };
 
 /*
